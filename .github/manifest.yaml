@@ -60,12 +60,12 @@ ci:
   state:
     prod: {}
     staging:
-      sha: db5d9b8edec654478c7485437e0d068585d031f3
-      version: v1.1.4-rc.1
-      committed_at: "2026-12-01T09:05:24Z"
+      sha: ee224eb9c88a0b0d32845ce2370c90e1722f9fff
+      version: v0.1.0-rc.0
+      committed_at: "2026-12-02T09:07:09Z"
       committed_by: joshua-temple
       deploys:
         app:
-          sha: db5d9b8edec654478c7485437e0d068585d031f3
-          deployed_at: "2026-12-01T09:05:24Z"
+          sha: ee224eb9c88a0b0d32845ce2370c90e1722f9fff
+          deployed_at: "2026-12-02T09:07:09Z"
           deployed_by: joshua-temple
