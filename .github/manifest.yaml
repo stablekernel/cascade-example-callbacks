@@ -60,12 +60,25 @@ ci:
   state:
     prod: {}
     staging:
-      sha: 07d44ef2fc771747c0ec26648e6d1e6b0c91ef1c
-      version: v1.3.0-rc.0
-      committed_at: "2026-12-23T09:09:37Z"
+      sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+      version: v0.1.0-rc.0
+      committed_at: "2026-12-24T09:18:09Z"
       committed_by: joshua-temple
       deploys:
         app:
-          sha: 07d44ef2fc771747c0ec26648e6d1e6b0c91ef1c
-          deployed_at: "2026-12-23T09:09:37Z"
+          sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+          deployed_at: "2026-12-24T09:18:09Z"
           deployed_by: joshua-temple
+      builds:
+        build-secret:
+          sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+          successful_sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+        build-perms:
+          sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+          successful_sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+        build-oidc:
+          sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+          successful_sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+        build-needs:
+          sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
+          successful_sha: ed2543e1ffb11d07af71af4dd64c09259b0c354c
