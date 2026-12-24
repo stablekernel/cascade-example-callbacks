@@ -41,18 +41,16 @@ ci:
         triggers: []
         depends_on: [build-perms]
         retries: 2
-      # Negative posture: a callback whose declared secret is intentionally NOT
-      # set on the repo. The callee asserts the secret is ABSENT and fails. The
-      # suite registers this run with expected-conclusion: failure.
-      - name: build-withheld
-        workflow: .github/workflows/callee-withheld.yaml
-        # A path the scenario merge never touches, so this callback is gated out
-        # of the merge orchestrate run (it must not abort it). The withheld-
-        # secret negative is proven by dispatching the callee standalone and
-        # registering that run with expected-conclusion: failure.
-        triggers: [withheld/**]
-        secrets:
-          CALLBACK_SECRET: CALLBACK_WITHHELD_SECRET
+      # Path-filtered posture: a callback triggered only by gated/**. The
+      # scenario merge touches gated/ so the merge orchestrate run runs it and
+      # it succeeds; a follow-up dispatch with no source change must skip it,
+      # because the previous run recorded a success for it. Since v1.3.0 a
+      # build with no recorded success runs on every orchestrate until it
+      # succeeds, even when its triggers do not match - the skip is earned by
+      # the recorded success, not by the path filter alone.
+      - name: build-gated
+        workflow: .github/workflows/callee-gated.yaml
+        triggers: [gated/**]
     deploys:
       - name: app
         workflow: .github/workflows/deploy-app.yaml

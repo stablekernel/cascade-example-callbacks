@@ -3,11 +3,15 @@ name: scenario-suite
 # Drives the callback-security lifecycle end to end and asserts, at the callee,
 # that per-callback secrets, least-privilege permissions, and OIDC id-token
 # propagation take effect, that the needs graph orders the callbacks, and that
-# the retry wrapper is present. A merge to trunk fires orchestrate, which
-# invokes every build callback; this suite reads the resulting run's jobs and
-# asserts each callee reported the posture it received. It also dispatches the
-# withheld-secret callee standalone and registers that run as an expected
-# failure (a registered negative).
+# the retry wrapper is present, and that the path-filtered build-gated
+# callback runs when its trigger path changes and is skipped on a no-change
+# re-dispatch once its success is recorded. A merge to trunk fires orchestrate,
+# which invokes the build callbacks; this suite reads the resulting run's jobs
+# and asserts each callee reported the posture it received. It then dispatches
+# orchestrate again with no source change and asserts build-gated is skipped
+# and build-secret still succeeds. It also dispatches the withheld-secret
+# callee standalone and registers that run as an expected failure (a
+# registered negative).
 #
 # The suite never runs the lifecycle inline: it fires the generated workflows
 # and reads run/job conclusions. Every run it causes is registered into the
@@ -85,7 +89,8 @@ jobs:
           echo "BASH_ENV=$RUNNER_TEMP/gh-retry.sh" >> "$GITHUB_ENV"
 
       # The reconcile window opens before any run is caused, so every run the
-      # suite produces (the merge orchestrate, the withheld dispatch) lands at
+      # suite produces (the merge orchestrate, the no-change dispatch, the
+      # withheld dispatch) lands at
       # or after this instant and is reconciled.
       - name: Open reconcile window
         id: window
@@ -136,9 +141,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           BRANCH="scenario/src-$(date +%s)"
           git checkout -b "$BRANCH"
-          mkdir -p src
+          mkdir -p src gated
           echo "touched at $(date -u +%FT%TZ)" >> src/scenario.txt
-          git add src/scenario.txt
+          echo "touched at $(date -u +%FT%TZ)" >> gated/scenario.txt
+          git add src/scenario.txt gated/scenario.txt
           git commit --no-gpg-sign -m "feat: scenario source change"
           git push origin "$BRANCH"
           PR_URL="$(gh pr create --base "$TRUNK" --head "$BRANCH" \
@@ -168,9 +174,9 @@ jobs:
           done
           [ -n "$RUN_ID" ] || { echo "::error::no orchestrate run found for $MERGE_SHA"; exit 1; }
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          # build-withheld is gated out of this merge by its triggers
-          # (withheld/**), so its caller job is skipped and the orchestrate run
-          # still concludes success. The withheld negative is proven by the
+          # build-gated is triggered by gated/**, which this merge touches, so
+          # its caller job runs and must succeed; the orchestrate run still
+          # concludes success. The withheld negative is proven by the
           # standalone dispatch in Stage 2.
           gh run watch "$RUN_ID" --exit-status --interval 60
 
@@ -216,24 +222,13 @@ jobs:
           }
 
           # Secret opt-in, least-priv permissions, OIDC, and the dependency-
-          # ordered retry callee all succeed at the callee.
+          # ordered retry callee all succeed at the callee, and the path-
+          # filtered build-gated callee runs (gated/** changed) and succeeds.
           assert_conclusion "Build (build-secret)" success
           assert_conclusion "Build (build-perms)" success
           assert_conclusion "Build (build-oidc)" success
           assert_conclusion "Build (build-needs)" success
-          # build-withheld is gated out of this merge orchestrate run by its
-          # triggers (withheld/**). A gated-out reusable-workflow caller is
-          # rendered as a skipped job in the run, so it is present by name but
-          # never executes. Assert no build-withheld job actually ran by
-          # counting only entries whose conclusion is not "skipped". The
-          # withheld negative is proven by the standalone dispatch in Stage 2.
-          WITHHELD_RAN="$(echo "$JOBS_JSON" | jq -r '[.jobs[] | select((.name | startswith("Build (build-withheld)")) and (.conclusion != "skipped"))] | length')"
-          if [ "$WITHHELD_RAN" != "0" ]; then
-            echo "::error::build-withheld should be gated out of the merge orchestrate run, but $WITHHELD_RAN job(s) executed"
-            fail=1
-          else
-            echo "OK: build-withheld correctly gated out of the merge orchestrate run (no executed jobs)"
-          fi
+          assert_conclusion "Build (build-gated)" success
 
           # Needs ordering: build-needs must start at or after build-perms
           # completed. Compare startedAt/completedAt timestamps from the jobs.
@@ -266,11 +261,125 @@ jobs:
             echo "- build-perms (least-privilege permissions): success"
             echo "- build-oidc (OIDC id-token issued): success"
             echo "- build-needs (dependency-ordered, after build-perms): success"
-            echo "- build-withheld gated out of merge orchestrate: yes"
+            echo "- build-gated (path-filtered, gated/** changed): success"
             echo "- retry wrapper jobs present: $RETRY_COUNT"
           } >> "$GITHUB_STEP_SUMMARY"
 
           [ "$fail" -eq 0 ] || { echo "::error::one or more callback posture assertions failed"; exit 1; }
+
+      # Since v1.3.0 a build runs on every orchestrate until it has a recorded
+      # success, even when its triggers do not match - and conversely, a build
+      # WITH a recorded success is skipped when its triggers do not match. The
+      # merge run above recorded build-gated's success, so a second dispatch
+      # with no source change must skip it, while build-secret (empty
+      # triggers) still runs. This catches a generator or finalizer that stops
+      # recording (a failed build leaves no record, so it would re-run and the
+      # skip assertion below would go red) and one that stops detecting
+      # no-change state.
+      - name: Wait for the state commit from the merge run
+        id: state
+        env:
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        run: |
+          set -euo pipefail
+          # The merge run's finalize pushes a state commit to main (recording
+          # build-gated's success). The second dispatch must run AFTER that
+          # commit exists: its head sha is the state commit, and setup reads
+          # the recorded state from the manifest at that sha. Waiting on the
+          # exact tip sha also gives the dispatch step an unambiguous key to
+          # find its run by, with no created-at race.
+          STATE_SHA=""
+          for i in $(seq 1 20); do
+            TIP="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')"
+            if [ "$TIP" != "$MERGE_SHA" ] && gh api "repos/$GITHUB_REPOSITORY/commits/$TIP" --jq '.commit.message' | grep -q 'chore: update state'; then
+              STATE_SHA="$TIP"
+              break
+            fi
+            echo "attempt $i: state commit not on main yet (tip $TIP)"
+            sleep 30
+          done
+          [ -n "$STATE_SHA" ] || { echo "::error::no state commit landed on main after the merge orchestrate run"; exit 1; }
+          echo "state_sha=$STATE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch orchestrate again with no source change
+        id: noop
+        env:
+          STATE_SHA: ${{ steps.state.outputs.state_sha }}
+        run: |
+          set -euo pipefail
+          TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run orchestrate.yaml --ref main
+          # Identify THIS dispatch exactly: event workflow_dispatch (the merge
+          # run was a push event) with headSha equal to the state commit sha.
+          # Matching headSha makes the created-after timestamp a redundant
+          # guard, not the disambiguator, so a slow or clock-skewed listing
+          # cannot select the wrong run.
+          RUN_ID=""
+          for i in $(seq 1 12); do
+            RUN_ID="$(gh run list --workflow=orchestrate.yaml --event=workflow_dispatch \
+              --created ">=$TS" --json databaseId,headSha \
+              --jq "[.[] | select(.headSha==\"$STATE_SHA\") | .databaseId] | .[0] // empty" \
+              | head -n1 || true)"
+            [ -n "$RUN_ID" ] && break
+            echo "attempt $i: no orchestrate workflow_dispatch run for $STATE_SHA yet"
+            sleep 30
+          done
+          [ -n "$RUN_ID" ] || { echo "::error::no orchestrate workflow_dispatch run found for $STATE_SHA"; exit 1; }
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          gh run watch "$RUN_ID" --exit-status --interval 60
+
+      # Register the no-change orchestrate run before asserting on it, so the
+      # reconcile ledger is complete even if a later step fails.
+      - name: Register no-change orchestrate run
+        uses: stablekernel/cascade/.github/actions/register-run@main
+        with:
+          run-id: ${{ steps.noop.outputs.run_id }}
+          expected-conclusion: success
+          reason: orchestrate-no-change-skips-gated
+          upload: 'true'
+
+      - name: Assert the no-change run skips build-gated
+        shell: bash
+        env:
+          RUN_ID: ${{ steps.noop.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          JOBS_JSON="$(gh run view "$RUN_ID" --json jobs)"
+
+          fail=0
+          conclusion_of() {
+            # $1 = job display name (exact). Reusable callee jobs nest under
+            # the caller's display name, so match the caller name as a prefix.
+            echo "$JOBS_JSON" | jq -r --arg n "$1" \
+              '[.jobs[] | select(.name | startswith($n))] | (.[0].conclusion // "missing")'
+          }
+          assert_conclusion() {
+            local name="$1" want="$2" got
+            got="$(conclusion_of "$name")"
+            if [ "$got" != "$want" ]; then
+              echo "::error::callback '$name' job concluded '$got', expected '$want'"
+              fail=1
+            else
+              echo "OK: '$name' concluded '$got'"
+            fi
+          }
+
+          # build-gated has a recorded success and gated/** did not change, so
+          # its caller job must be present in the run as skipped. A missing
+          # job (stale generated workflow, callback dropped) resolves to
+          # "missing" here and fails - it must not pass as skipped.
+          assert_conclusion "Build (build-gated)" skipped
+          # build-secret declares no triggers, so it runs on every orchestrate
+          # regardless of path changes and must succeed again here.
+          assert_conclusion "Build (build-secret)" success
+
+          {
+            echo "## Stage 1: no-change dispatch"
+            echo "- build-gated skipped on no-change dispatch: yes"
+            echo "- build-secret still ran and succeeded: yes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          [ "$fail" -eq 0 ] || { echo "::error::no-change orchestrate assertions failed"; exit 1; }
 
   withheld-negative:
     name: 'Stage 2: register withheld-secret callee as a failure run'

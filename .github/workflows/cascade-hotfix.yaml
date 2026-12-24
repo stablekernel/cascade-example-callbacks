@@ -323,21 +323,19 @@ jobs:
       sha: ${{ github.event.pull_request.merge_commit_sha }}
       target_env: ${{ needs.context.outputs.target_env }}
 
-  build-build-withheld:
-    name: Build build-withheld
+  build-build-gated:
+    name: Build build-gated
     needs: context
     if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'cascade-hotfix')
-    uses: ./.github/workflows/callee-withheld.yaml
+    uses: ./.github/workflows/callee-gated.yaml
     with:
       environment: ${{ needs.context.outputs.target_env }}
       sha: ${{ github.event.pull_request.merge_commit_sha }}
       target_env: ${{ needs.context.outputs.target_env }}
-    secrets:
-      CALLBACK_SECRET: ${{ secrets.CALLBACK_WITHHELD_SECRET }}
 
   deploy-app:
     name: Deploy app
-    needs: [context, build-build-secret, build-build-perms, build-build-oidc, build-build-needs, build-build-withheld]
+    needs: [context, build-build-secret, build-build-perms, build-build-oidc, build-build-needs, build-build-gated]
     if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'cascade-hotfix')
     uses: ./.github/workflows/deploy-app.yaml
     with:
@@ -357,7 +355,7 @@ jobs:
 
   finalize:
     name: Finalize Hotfix
-    needs: [context, deploy-app, build-build-secret, build-build-perms, build-build-oidc, build-build-needs, build-build-withheld]
+    needs: [context, deploy-app, build-build-secret, build-build-perms, build-build-oidc, build-build-needs, build-build-gated]
     if: success() && github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'cascade-hotfix')
     runs-on: ubuntu-latest
     permissions:
@@ -394,5 +392,5 @@ jobs:
             --build-result "build-perms=${{ needs.build-build-perms.result }}" \
             --build-result "build-oidc=${{ needs.build-build-oidc.result }}" \
             --build-result "build-needs=${{ needs.build-build-needs.result }}" \
-            --build-result "build-withheld=${{ needs.build-build-withheld.result }}" \
+            --build-result "build-gated=${{ needs.build-build-gated.result }}" \
             --base-sha "$BASE_SHA"
