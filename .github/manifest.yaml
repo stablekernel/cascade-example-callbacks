@@ -59,7 +59,7 @@ ci:
     prod: {}
     staging:
       sha: 1e39b09a40791d3d3bdefc13c1f84729832382c1
-      version: v0.1.0-rc.0
+      version: v1.3.0-rc.0
       committed_at: "2026-12-24T09:21:37Z"
       committed_by: joshua-temple
       deploys:
