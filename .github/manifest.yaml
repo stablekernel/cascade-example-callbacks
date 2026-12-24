@@ -58,28 +58,28 @@ ci:
   state:
     prod: {}
     staging:
-      sha: b5bab59cc170e509b9016566454c26c48726c0cc
-      version: v1.3.0-dryrun.247
-      committed_at: "2026-12-24T14:05:39Z"
+      sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+      version: v0.1.0-rc.0
+      committed_at: "2026-12-24T18:05:30Z"
       committed_by: joshua-temple
       deploys:
         app:
-          sha: b5bab59cc170e509b9016566454c26c48726c0cc
-          deployed_at: "2026-12-24T14:05:39Z"
+          sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+          deployed_at: "2026-12-24T18:05:30Z"
           deployed_by: joshua-temple
       builds:
         build-secret:
-          sha: b5bab59cc170e509b9016566454c26c48726c0cc
-          successful_sha: b5bab59cc170e509b9016566454c26c48726c0cc
+          sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+          successful_sha: f49f47712ce387cea10dca752301117f7cdd8c2a
         build-perms:
-          sha: b5bab59cc170e509b9016566454c26c48726c0cc
-          successful_sha: b5bab59cc170e509b9016566454c26c48726c0cc
+          sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+          successful_sha: f49f47712ce387cea10dca752301117f7cdd8c2a
         build-oidc:
-          sha: b5bab59cc170e509b9016566454c26c48726c0cc
-          successful_sha: b5bab59cc170e509b9016566454c26c48726c0cc
+          sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+          successful_sha: f49f47712ce387cea10dca752301117f7cdd8c2a
         build-needs:
-          sha: b5bab59cc170e509b9016566454c26c48726c0cc
-          successful_sha: b5bab59cc170e509b9016566454c26c48726c0cc
+          sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+          successful_sha: f49f47712ce387cea10dca752301117f7cdd8c2a
         build-gated:
-          sha: 3718abc4088953e1dcf6eed626cd4ab7ddf8894e
-          successful_sha: 3718abc4088953e1dcf6eed626cd4ab7ddf8894e
+          sha: f49f47712ce387cea10dca752301117f7cdd8c2a
+          successful_sha: f49f47712ce387cea10dca752301117f7cdd8c2a
