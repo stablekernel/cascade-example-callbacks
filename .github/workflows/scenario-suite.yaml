@@ -285,17 +285,28 @@ jobs:
           # The merge run's finalize pushes a state commit to main (recording
           # build-gated's success). The second dispatch must run AFTER that
           # commit exists: its head sha is the state commit, and setup reads
-          # the recorded state from the manifest at that sha. Waiting on the
-          # exact tip sha also gives the dispatch step an unambiguous key to
-          # find its run by, with no created-at race.
+          # the recorded state from the manifest at that sha. The state commit
+          # is pushed directly on top of the merge commit (the Contents API
+          # base is main's tip), so the tip's first parent must be the merge
+          # sha - this rejects a stale read of a previous suite's state
+          # commit. The exact tip sha also gives the dispatch step an
+          # unambiguous key to find its run by.
           STATE_SHA=""
           for i in $(seq 1 20); do
-            TIP="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')"
-            if [ "$TIP" != "$MERGE_SHA" ] && gh api "repos/$GITHUB_REPOSITORY/commits/$TIP" --jq '.commit.message' | grep -q 'chore: update state'; then
+            # One API read per poll: the tip sha, its first parent and the
+            # message come from the same response, so a stale tip cannot be
+            # accepted against a fresh parent (or vice versa). Requiring the
+            # first parent to be the merge sha rules out a stale read of the
+            # previous suite's state commit (whose parent is an older commit).
+            TIP_JSON="$(gh api "repos/$GITHUB_REPOSITORY/commits/main")"
+            TIP="$(jq -r '.sha' <<<"$TIP_JSON")"
+            PARENT="$(jq -r '.parents[0].sha // empty' <<<"$TIP_JSON")"
+            if [ "$TIP" != "$MERGE_SHA" ] && [ "$PARENT" == "$MERGE_SHA" ] \
+              && jq -r '.commit.message' <<<"$TIP_JSON" | grep -q 'chore: update state'; then
               STATE_SHA="$TIP"
               break
             fi
-            echo "attempt $i: state commit not on main yet (tip $TIP)"
+            echo "attempt $i: state commit on top of $MERGE_SHA not on main yet (tip $TIP)"
             sleep 30
           done
           [ -n "$STATE_SHA" ] || { echo "::error::no state commit landed on main after the merge orchestrate run"; exit 1; }
@@ -307,17 +318,13 @@ jobs:
           STATE_SHA: ${{ steps.state.outputs.state_sha }}
         run: |
           set -euo pipefail
-          TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gh workflow run orchestrate.yaml --ref main
           # Identify THIS dispatch exactly: event workflow_dispatch (the merge
           # run was a push event) with headSha equal to the state commit sha.
-          # Matching headSha makes the created-after timestamp a redundant
-          # guard, not the disambiguator, so a slow or clock-skewed listing
-          # cannot select the wrong run.
           RUN_ID=""
           for i in $(seq 1 12); do
             RUN_ID="$(gh run list --workflow=orchestrate.yaml --event=workflow_dispatch \
-              --created ">=$TS" --json databaseId,headSha \
+              --json databaseId,headSha \
               --jq "[.[] | select(.headSha==\"$STATE_SHA\") | .databaseId] | .[0] // empty" \
               | head -n1 || true)"
             [ -n "$RUN_ID" ] && break

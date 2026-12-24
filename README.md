@@ -26,8 +26,8 @@ to `gated/**`, and since v1.3.0 a filtered build runs on every orchestrate
 until it has a recorded success, even when its triggers do not match.
 
 `callee-withheld.yaml` is not a manifest callback: it declares a secret that is
-intentionally not set, and since v1.3.0 it would run on every orchestrate
-(succeeded or not) and turn each run red. The scenario suite proves the
+intentionally not set, and it always fails, so as a manifest build it would run
+on every orchestrate and turn each run red. The scenario suite proves the
 withheld-secret negative by dispatching it standalone instead.
 
 ## Scenario suite
@@ -40,4 +40,5 @@ It then dispatches orchestrate a second time with no source change and asserts
 `build-secret` still runs. Finally it dispatches `callee-withheld.yaml`
 standalone and registers that run as an expected failure. Every run the suite
 causes is recorded in the fleet ledger, and the final reconcile job fails on any
-unregistered run.
+unregistered run that failed or was cancelled (unregistered successful or
+skipped runs are benign).
