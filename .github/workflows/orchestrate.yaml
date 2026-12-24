@@ -40,7 +40,7 @@ jobs:
       run_build_build_perms: ${{ steps.setup.outputs.run_build_build_perms }}
       run_build_build_oidc: ${{ steps.setup.outputs.run_build_build_oidc }}
       run_build_build_needs: ${{ steps.setup.outputs.run_build_build_needs }}
-      run_build_build_withheld: ${{ steps.setup.outputs.run_build_build_withheld }}
+      run_build_build_gated: ${{ steps.setup.outputs.run_build_build_gated }}
       run_deploy_app: ${{ steps.setup.outputs.run_deploy_app }}
       head_sha: ${{ steps.setup.outputs.head_sha }}
       version: ${{ steps.setup.outputs.version }}
@@ -50,7 +50,7 @@ jobs:
       base_build_build_perms: ${{ steps.setup.outputs.base_build_build_perms }}
       base_build_build_oidc: ${{ steps.setup.outputs.base_build_build_oidc }}
       base_build_build_needs: ${{ steps.setup.outputs.base_build_build_needs }}
-      base_build_build_withheld: ${{ steps.setup.outputs.base_build_build_withheld }}
+      base_build_build_gated: ${{ steps.setup.outputs.base_build_build_gated }}
       base_deploy_app: ${{ steps.setup.outputs.base_deploy_app }}
     steps:
       - uses: actions/checkout@v7
@@ -138,17 +138,15 @@ jobs:
       environment: ${{ github.event.inputs.environment || 'staging' }}
       sha: ${{ needs.setup.outputs.head_sha }}
 
-  build-build-withheld:
-    name: Build (build-withheld)
+  build-build-gated:
+    name: Build (build-gated)
     needs: [setup]
     if: |
-      needs.setup.outputs.run_build_build_withheld == 'true'
-    uses: ./.github/workflows/callee-withheld.yaml
+      needs.setup.outputs.run_build_build_gated == 'true'
+    uses: ./.github/workflows/callee-gated.yaml
     with:
       environment: ${{ github.event.inputs.environment || 'staging' }}
       sha: ${{ needs.setup.outputs.head_sha }}
-    secrets:
-      CALLBACK_SECRET: ${{ secrets.CALLBACK_WITHHELD_SECRET }}
 
   deploy-app:
     name: Deploy (app)
@@ -163,7 +161,7 @@ jobs:
 
   finalize:
     name: Finalize
-    needs: [setup, build-build-secret, build-build-perms, build-build-oidc, build-build-needs, build-build-needs-retry-1, build-build-needs-retry-2, build-build-withheld, deploy-app]
+    needs: [setup, build-build-secret, build-build-perms, build-build-oidc, build-build-needs, build-build-needs-retry-1, build-build-needs-retry-2, build-build-gated, deploy-app]
     if: always() && needs.setup.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -185,7 +183,7 @@ jobs:
             echo "| Build (build-perms) | ${{ needs.build-build-perms.result }} | abort |"
             echo "| Build (build-oidc) | ${{ needs.build-build-oidc.result }} | abort |"
             echo "| Build (build-needs) | ${{ (needs.build-build-needs.result == 'success' || needs.build-build-needs-retry-1.result == 'success' || needs.build-build-needs-retry-2.result == 'success') && 'success' || 'failure' }} | abort |"
-            echo "| Build (build-withheld) | ${{ needs.build-build-withheld.result }} | abort |"
+            echo "| Build (build-gated) | ${{ needs.build-build-gated.result }} | abort |"
             echo "| Deploy (app) | ${{ needs.deploy-app.result }} | abort |"
             echo ""
             echo "### Outputs"
@@ -236,7 +234,7 @@ jobs:
           BUILD_RESULT_BUILD_PERMS: ${{ needs.build-build-perms.result }}
           BUILD_RESULT_BUILD_OIDC: ${{ needs.build-build-oidc.result }}
           BUILD_RESULT_BUILD_NEEDS: ${{ (needs.build-build-needs.result == 'success' || needs.build-build-needs-retry-1.result == 'success' || needs.build-build-needs-retry-2.result == 'success') && 'success' || 'failure' }}
-          BUILD_RESULT_BUILD_WITHHELD: ${{ needs.build-build-withheld.result }}
+          BUILD_RESULT_BUILD_GATED: ${{ needs.build-build-gated.result }}
         run: |
           MANIFEST_FILE=".github/manifest.yaml"
           MANIFEST_KEY="ci"
@@ -281,10 +279,10 @@ jobs:
               yq eval -i ".$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-needs.successful_sha = \"$HEAD_SHA\"" "$MANIFEST_FILE"
               yq eval -i "del(.$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-needs.artifact_id)" "$MANIFEST_FILE"
             fi
-            if [[ "$BUILD_RESULT_BUILD_WITHHELD" == "success" ]]; then
-              yq eval -i ".$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-withheld.sha = \"$HEAD_SHA\"" "$MANIFEST_FILE"
-              yq eval -i ".$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-withheld.successful_sha = \"$HEAD_SHA\"" "$MANIFEST_FILE"
-              yq eval -i "del(.$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-withheld.artifact_id)" "$MANIFEST_FILE"
+            if [[ "$BUILD_RESULT_BUILD_GATED" == "success" ]]; then
+              yq eval -i ".$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-gated.sha = \"$HEAD_SHA\"" "$MANIFEST_FILE"
+              yq eval -i ".$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-gated.successful_sha = \"$HEAD_SHA\"" "$MANIFEST_FILE"
+              yq eval -i "del(.$MANIFEST_KEY.state.$ENVIRONMENT.builds.build-gated.artifact_id)" "$MANIFEST_FILE"
             fi
           }
           
@@ -382,7 +380,7 @@ jobs:
           echo "::error::Failed to write state via API after 10 attempts" >&2
           exit 1
       - name: Check for Failures
-        if: contains(fromJSON('["failure", "cancelled"]'), needs.build-build-secret.result) || contains(fromJSON('["failure", "cancelled"]'), needs.build-build-perms.result) || contains(fromJSON('["failure", "cancelled"]'), needs.build-build-oidc.result) || (contains(fromJSON('["failure", "cancelled"]'), needs.build-build-needs.result) && !(needs.build-build-needs-retry-1.result == 'success' || needs.build-build-needs-retry-2.result == 'success')) || contains(fromJSON('["failure", "cancelled"]'), needs.build-build-withheld.result) || contains(fromJSON('["failure", "cancelled"]'), needs.deploy-app.result)
+        if: contains(fromJSON('["failure", "cancelled"]'), needs.build-build-secret.result) || contains(fromJSON('["failure", "cancelled"]'), needs.build-build-perms.result) || contains(fromJSON('["failure", "cancelled"]'), needs.build-build-oidc.result) || (contains(fromJSON('["failure", "cancelled"]'), needs.build-build-needs.result) && !(needs.build-build-needs-retry-1.result == 'success' || needs.build-build-needs-retry-2.result == 'success')) || contains(fromJSON('["failure", "cancelled"]'), needs.build-build-gated.result) || contains(fromJSON('["failure", "cancelled"]'), needs.deploy-app.result)
         run: |
           echo "One or more critical callbacks failed or were cancelled"
           exit 1

@@ -1,0 +1,41 @@
+name: callee-gated
+
+# Callback callee for the path-filtered posture. The caller job (emitted into
+# orchestrate.yaml) gates this callback behind its triggers (gated/**): the
+# scenario merge touches gated/, so the merge orchestrate run runs this callee,
+# and a follow-up dispatch with no source change skips it because the merge run
+# recorded a success. This callee reports it ran, so the suite can assert both
+# the run and the skip by this job's conclusion.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: false
+        type: string
+      sha:
+        required: false
+        type: string
+      version:
+        required: false
+        type: string
+      target_env:
+        required: false
+        type: string
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: none
+    steps:
+      - name: Report gated callee ran
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          echo "callee-gated: ran for sha=${SHA}"
+          {
+            echo "## callee-gated"
+            echo "- path-filtered callee ran: yes (sha=${SHA})"
+          } >> "$GITHUB_STEP_SUMMARY"

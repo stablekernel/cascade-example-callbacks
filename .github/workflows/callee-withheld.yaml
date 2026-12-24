@@ -1,15 +1,16 @@
 name: callee-withheld
 
-# Negative-posture callee. The caller (orchestrate.yaml) declares a secret
-# (CALLBACK_SECRET mapped to CALLBACK_WITHHELD_SECRET) that is intentionally NOT
-# set on the repo, so it arrives empty. This callee asserts the secret is absent
-# and fails on purpose, proving the withheld-secret path is a real, observed
-# negative rather than a silently skipped one.
+# Negative-posture callee. It is intentionally not a manifest callback: it
+# declares a secret (CALLBACK_SECRET) that is not set on the repo, so it would
+# arrive empty, and since v1.3.0 a build with no recorded success runs on every
+# orchestrate - an always-failing callback would turn every run red. This callee
+# asserts the secret is absent and fails on purpose, proving the withheld-secret
+# path is a real, observed negative rather than a silently skipped one.
 #
 # It is also directly dispatchable (workflow_dispatch) so the scenario suite can
 # fire it as a standalone run with its own run id and register that run with
 # expected-conclusion: failure. On both paths CALLBACK_SECRET is empty: on
-# workflow_call because the caller mapped it to the unset CALLBACK_WITHHELD_SECRET,
+# workflow_call because no caller maps it to a repo secret,
 # and on workflow_dispatch because no secrets are inherited at all.
 
 on:
