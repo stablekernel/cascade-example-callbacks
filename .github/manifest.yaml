@@ -58,28 +58,28 @@ ci:
   state:
     prod: {}
     staging:
-      sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
-      version: v0.1.0-rc.1
-      committed_at: "2026-12-25T09:17:44Z"
+      sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+      version: v0.1.0-rc.2
+      committed_at: "2026-12-29T06:21:08Z"
       committed_by: joshua-temple
       deploys:
         app:
-          sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
-          deployed_at: "2026-12-25T09:17:44Z"
+          sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+          deployed_at: "2026-12-29T06:21:08Z"
           deployed_by: joshua-temple
       builds:
         build-secret:
-          sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
-          successful_sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
+          sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+          successful_sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
         build-perms:
-          sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
-          successful_sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
+          sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+          successful_sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
         build-oidc:
-          sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
-          successful_sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
+          sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+          successful_sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
         build-needs:
-          sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
-          successful_sha: 9008ba107b075f5a95c0bd0bb066e6f547c1afc5
+          sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+          successful_sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
         build-gated:
-          sha: 8534a036c75e2f7103997c0ca180a5aaa24960e5
-          successful_sha: 8534a036c75e2f7103997c0ca180a5aaa24960e5
+          sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
+          successful_sha: 302fc0bb0a5a9550e7eca3d8908093ea9eecceea
